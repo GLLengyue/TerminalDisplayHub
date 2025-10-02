@@ -79,6 +79,9 @@ class AnimationModule:
             if frame_separator in content:
                 # 包含帧分隔符，按多帧动画处理
                 return self._parse_text_animation(content, animation_name, config)
+            elif '[2J[3J[H' in content or '\x1b[2J\x1b[3J\x1b[H' in content:
+                # 包含ANSI清屏序列，按ANSI动画处理
+                return self._parse_ansi_animation(content, animation_name, config)
             else:
                 # 不包含帧分隔符，按单帧ANSI文件处理
                 return self._parse_ansi_file(content, animation_name, config)
@@ -103,6 +106,48 @@ class AnimationModule:
             frames=[frame],
             loop=config.get('loop', True) if config else True,
             total_duration=frame.duration
+        )
+        
+        return animation
+    
+    def _parse_ansi_animation(self, content: str, name: str, config: Dict[str, Any] = None) -> Animation:
+        """解析ANSI动画文件（使用清屏序列分割帧）"""
+        frame_duration = config.get('frame_duration', 0.5) if config else 0.5  # ANSI动画通常播放更快
+        
+        # 分割帧：使用ANSI清屏序列作为分隔符
+        # 支持文本形式和实际转义序列
+        frames = []
+        
+        # 先尝试按文本形式的ANSI序列分割
+        if '[2J[3J[H' in content:
+            frame_contents = content.split('[2J[3J[H')
+        elif '\x1b[2J\x1b[3J\x1b[H' in content:
+            frame_contents = content.split('\x1b[2J\x1b[3J\x1b[H')
+        else:
+            # 如果都没有，按行分割
+            frame_contents = [content]
+        
+        for i, frame_content in enumerate(frame_contents):
+            if frame_content.strip():  # 跳过空帧
+                # 为每帧添加清屏序列（除了第一帧，因为它可能不以清屏序列开头）
+                if i > 0 or not frame_content.startswith('[2J[3J[H'):
+                    frame_content = '[2J[3J[H' + frame_content
+                
+                # 清理ANSI内容
+                cleaned_content = self._clean_ansi_content(frame_content.strip())
+                frame = AnimationFrame(
+                    content=cleaned_content,
+                    duration=frame_duration
+                )
+                frames.append(frame)
+        
+        total_duration = sum(frame.duration for frame in frames)
+        
+        animation = Animation(
+            name=name,
+            frames=frames,
+            loop=config.get('loop', True) if config else True,
+            total_duration=total_duration
         )
         
         return animation
