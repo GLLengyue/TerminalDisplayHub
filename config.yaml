@@ -1,0 +1,77 @@
+# 桌游店门口显示屏配置文件
+# 所有时间单位为秒
+
+# 全局设置
+global:
+  # 循环播放间隔（秒）
+  cycle_interval: 10
+  # 屏幕尺寸（字符）
+  screen_width: 80
+  screen_height: 24
+  # 是否启用调试模式
+  debug: false
+
+# 显示内容配置（按播放顺序）
+displays:
+  # 天气信息显示
+  - type: weather
+    enabled: true
+    duration: 15  # 显示时长（秒）
+    config:
+      city: "Shanghai"
+      update_interval: 1800  # 30分钟更新一次
+      show_forecast: true
+      show_temperature: true
+      show_humidity: false
+      title: "今日天气"
+
+  # 二维码显示
+  - type: qrcode
+    enabled: true
+    duration: 20  # 显示时长（秒）
+    config:
+      url: "http://192.168.1.100:8000"
+      title: "扫码了解更多"
+      description: "欢迎来到我们的桌游店！"
+      size: "medium"  # small, medium, large
+
+  # ANSI动画显示
+  - type: animation
+    enabled: true
+    duration: 30  # 显示时长（秒）
+    config:
+      file: "examples/sample_animation.txt"
+      loop: true
+      speed: 1.0  # 播放速度倍数
+      title: "欢迎光临"
+
+  # 静态文本显示
+  - type: text
+    enabled: true
+    duration: 10  # 显示时长（秒）
+    config:
+      content: |
+        🎲 桌游店营业时间 🎲
+        
+        周一至周五: 14:00 - 22:00
+        周六至周日: 10:00 - 24:00
+        
+        联系电话: 021-12345678
+      title: "营业信息"
+      align: "center"  # left, center, right
+
+# 样式配置
+styles:
+  # 主题颜色
+  primary_color: "bright_blue"
+  secondary_color: "bright_green"
+  accent_color: "bright_yellow"
+  text_color: "white"
+  background_color: "black"
+  
+  # 边框样式
+  border_style: "solid"  # none, ascii, rounded, double
+  
+  # 字体效果
+  title_bold: true
+  title_underline: false
