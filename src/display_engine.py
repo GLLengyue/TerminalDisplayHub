@@ -147,12 +147,18 @@ class DisplayEngine:
         try:
             content = await self._generate_content(display_config)
             
-            # 对于天气内容，使用预格式化文本以保持wttr.in的ASCII艺术格式
+            # 对于天气内容，使用Rich的ANSI处理功能以保持wttr.in的ASCII艺术格式
             if display_config.type == 'weather':
                 from rich.text import Text
-                # 创建预格式化文本对象，保持原始格式
-                formatted_content = Text(content, style="white")
+                # 使用Text.from_ansi()正确处理ANSI转义序列
+                formatted_content = Text.from_ansi(content)
                 formatted_content.no_wrap = True  # 禁止自动换行
+                content_display = Align.center(formatted_content)
+            elif display_config.type == 'animation':
+                from rich.text import Text
+                # 动画内容也可能包含ANSI转义序列
+                formatted_content = Text.from_ansi(content)
+                formatted_content.no_wrap = True
                 content_display = Align.center(formatted_content)
             else:
                 # 其他内容类型使用普通居中对齐
@@ -271,12 +277,8 @@ class DisplayEngine:
                 animation_frame = animation_module.get_current_frame(animation, {'speed': speed})
                 
                 if animation_frame:
-                    # 为动画内容添加居中对齐
-                    lines = animation_frame.split('\n')
-                    centered_lines = []
-                    for line in lines:
-                        centered_lines.append(line.center(100))  # 动画可能需要更宽的空间
-                    return '\n'.join(centered_lines)
+                    # 直接返回动画帧内容，让Rich的Text.from_ansi()处理ANSI转义序列
+                    return animation_frame
                 else:
                     return "动画帧获取失败"
             else:

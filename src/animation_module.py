@@ -73,13 +73,14 @@ class AnimationModule:
         try:
             animation_name = os.path.basename(file_path)
             
-            # 检查文件扩展名来决定解析方式
-            if file_path.endswith('.ans'):
-                return self._parse_ansi_file(content, animation_name, config)
-            elif file_path.endswith('.txt'):
+            # 首先检查内容是否包含帧分隔符，如果有则按多帧处理
+            frame_separator = config.get('frame_separator', '---FRAME---') if config else '---FRAME---'
+            
+            if frame_separator in content:
+                # 包含帧分隔符，按多帧动画处理
                 return self._parse_text_animation(content, animation_name, config)
             else:
-                # 默认按ANSI文件处理
+                # 不包含帧分隔符，按单帧ANSI文件处理
                 return self._parse_ansi_file(content, animation_name, config)
                 
         except Exception as e:
@@ -88,9 +89,12 @@ class AnimationModule:
     
     def _parse_ansi_file(self, content: str, name: str, config: Dict[str, Any] = None) -> Animation:
         """解析ANSI文件"""
+        # 清理ANSI内容，移除清屏和光标定位命令
+        cleaned_content = self._clean_ansi_content(content)
+        
         # 对于单帧ANSI文件，创建单帧动画
         frame = AnimationFrame(
-            content=content,
+            content=cleaned_content,
             duration=config.get('frame_duration', 0.1) if config else 0.1
         )
         
@@ -115,8 +119,10 @@ class AnimationModule:
             
             for frame_content in frame_contents:
                 if frame_content.strip():  # 跳过空帧
+                    # 清理每一帧的ANSI内容
+                    cleaned_content = self._clean_ansi_content(frame_content.strip())
                     frame = AnimationFrame(
-                        content=frame_content.strip(),
+                        content=cleaned_content,
                         duration=frame_duration
                     )
                     frames.append(frame)
@@ -144,6 +150,21 @@ class AnimationModule:
         
         return animation
     
+    def _clean_ansi_content(self, content: str) -> str:
+        """清理ANSI内容，移除可能导致显示问题的控制序列，并转换文本形式的ANSI序列"""
+        # 首先将文本形式的ANSI序列转换为实际的转义字符
+        content = content.replace('[', '\x1b[')
+        
+        # 移除清屏命令 [2J
+        content = re.sub(r'\x1b\[2J', '', content)
+        # 移除光标定位命令 [H 或 [1;1H
+        content = re.sub(r'\x1b\[H', '', content)
+        content = re.sub(r'\x1b\[\d+;\d+H', '', content)
+        # 移除其他可能的光标控制命令
+        content = re.sub(r'\x1b\[\d*[ABCD]', '', content)
+        
+        return content
+
     def get_current_frame(self, animation: Animation, config: Dict[str, Any] = None) -> str:
         """获取当前帧内容（用于显示引擎）"""
         if not animation or not animation.frames:
